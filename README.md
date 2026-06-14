@@ -97,7 +97,7 @@ cycles et l'option « Wikipédia seulement ».
 ## Installation
 
 ```zsh
-git clone https://github.com/<utilisateur>/desir.git
+git clone https://github.com/theophi/desir.git
 cd desir
 npm install
 cp .env.example .env
