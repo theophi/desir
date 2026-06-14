@@ -1,0 +1,10 @@
+node_modules/
+.env
+._*
+.DS_Store
+
+# Généré par l'explorateur (recréé à chaque run) — l'esprit persistant
+state/
+
+# Réglages locaux de l'agent (ne pas publier)
+.claude/settings.local.json

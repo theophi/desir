@@ -1,0 +1,789 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>🌱 Le Jardin des Mots</title>
+<style>
+  :root {
+    --bg: #0a0612;
+    --pink: #ff5fa2;
+    --text: #e8e0f0;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: system-ui, sans-serif; }
+
+  header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 12px 18px;
+    background: linear-gradient(to bottom, rgba(10,6,18,.95), rgba(10,6,18,0));
+  }
+  h1 { font-size: 16px; font-weight: 600; letter-spacing: .5px; }
+  h1 .sub { font-weight: 400; font-size: 12px; opacity: .55; margin-left: 8px; }
+
+  form { display: flex; gap: 8px; }
+  input {
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,95,162,.35);
+    border-radius: 20px; padding: 7px 16px; color: var(--text); font-size: 14px;
+    width: 230px; outline: none; transition: border-color .2s;
+  }
+  input:focus { border-color: var(--pink); }
+  button {
+    background: var(--pink); border: none; border-radius: 20px;
+    padding: 7px 18px; color: #1a0a12; font-size: 14px; font-weight: 600;
+    cursor: pointer; transition: transform .1s;
+  }
+  button:active { transform: scale(.95); }
+
+  #stats { font-size: 12px; opacity: .7; display: flex; gap: 14px; }
+  #hint {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    pointer-events: none; font-size: 15px; opacity: .4; text-align: center; line-height: 1.8;
+    transition: opacity 1s;
+  }
+  #legend {
+    position: fixed; bottom: 10px; left: 14px; z-index: 10;
+    font-size: 11.5px; opacity: .45; letter-spacing: .3px;
+  }
+  #tip {
+    position: fixed; z-index: 20; pointer-events: none; display: none;
+    background: rgba(16,10,28,.93); border: 1px solid rgba(255,95,162,.4);
+    border-radius: 10px; padding: 8px 12px; max-width: 340px;
+    font-size: 12px; line-height: 1.5; box-shadow: 0 4px 24px rgba(0,0,0,.5);
+  }
+  #tip .word { font-weight: 600; font-size: 13px; }
+  #tip .lineage { opacity: .7; margin-top: 2px; }
+  #tip .open { opacity: .45; margin-top: 4px; font-size: 11px; }
+  canvas { display: block; }
+
+  /* ── Menu discret & exploration profonde (B1 + C1) ── */
+  #menu-btn {
+    position: fixed; top: 12px; right: 14px; z-index: 30;
+    width: 34px; height: 34px; border-radius: 50%;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,95,162,.3);
+    color: var(--text); font-size: 16px; cursor: pointer; opacity: .3;
+    transition: opacity .2s, transform .1s;
+  }
+  #menu-btn:hover { opacity: 1; }
+  #menu-btn:active { transform: scale(.92); }
+  #menu {
+    position: fixed; top: 54px; right: 14px; z-index: 30; display: none;
+    width: 300px; max-width: calc(100vw - 28px);
+    background: rgba(16,10,28,.95); border: 1px solid rgba(255,95,162,.4);
+    border-radius: 12px; padding: 16px 18px; box-shadow: 0 8px 32px rgba(0,0,0,.55);
+    font-size: 13px; line-height: 1.5;
+  }
+  #menu h2 { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  #menu h3 { font-size: 13px; font-weight: 600; margin: 4px 0; }
+  #menu .how { opacity: .7; font-size: 12px; margin-bottom: 8px; }
+  #menu hr { border: none; border-top: 1px solid rgba(255,95,162,.18); margin: 12px 0; }
+  #menu label { display: flex; align-items: center; gap: 8px; margin: 8px 0; }
+  #menu label.check { cursor: pointer; }
+  #menu input[type=number] {
+    width: 56px; background: rgba(255,255,255,.07);
+    border: 1px solid rgba(255,95,162,.3); border-radius: 8px; color: var(--text);
+    padding: 4px 8px; font-size: 13px;
+  }
+  #menu .note { opacity: .5; font-size: 11px; margin-top: 8px; }
+  #menu kbd, #menu code {
+    background: rgba(255,255,255,.1); border-radius: 4px; padding: 1px 5px; font-size: 11px;
+  }
+  #dive {
+    position: fixed; bottom: 10px; right: 14px; z-index: 25;
+    max-width: 360px; font-size: 12px; opacity: 0; color: var(--text);
+    background: rgba(16,10,28,.85); border: 1px solid rgba(120,180,255,.35);
+    border-radius: 10px; padding: 6px 12px; transition: opacity .6s; pointer-events: none;
+  }
+  #dive a { color: #8fd0ff; text-decoration: underline; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🌱 Le Jardin des Mots<span class="sub">un jeu de la vie sémantique</span></h1>
+  <form id="sow">
+    <input id="word" type="text" placeholder="semez un mot ou une phrase courte…" autocomplete="off" autofocus />
+    <button type="submit">Semer</button>
+  </form>
+  <div id="stats"></div>
+</header>
+<button id="menu-btn" title="Réglages & aide" aria-label="Réglages">⚙</button>
+<aside id="menu">
+  <h2>🌱 Le Jardin des Mots</h2>
+  <p class="how">Vous semez un mot ; il <em>fleurit</em> en ses voisins Wikipédia.
+  Chaque cellule décline avec le temps et meurt si le jardin devient trop dense —
+  un petit <strong>jeu de la vie</strong> sémantique. Survol&nbsp;: la lignée ·
+  clic&nbsp;: raviver · double-clic&nbsp;: l'article.</p>
+  <hr/>
+  <h3>🔭 Exploration profonde (IA)</h3>
+  <p class="how"><kbd>⌥ Alt</kbd> + clic sur une cellule&nbsp;: l'esprit explorateur
+  lit le web et en rapporte des faits, qui <em>raniment</em> la cellule.</p>
+  <label>Cycles <input id="set-cycles" type="number" min="1" max="8" value="4" /></label>
+  <label class="check"><input id="set-wikionly" type="checkbox" /> Wikipédia seulement</label>
+  <p class="note">Décoché&nbsp;: Wikipédia + web large (DuckDuckGo). Nécessite une clé Groq dans <code>.env</code>.</p>
+</aside>
+<div id="dive"></div>
+<div id="hint">Semez un mot pour donner vie au jardin.<br/>Chaque cellule fleurit en mots voisins… cliquez-en une pour raviver son désir.</div>
+<div id="legend">★ graine &nbsp;·&nbsp; ● bouton &nbsp;·&nbsp; ✿ fleur &nbsp;·&nbsp; ○ floraison stérile &nbsp;—&nbsp; survol : lignée &nbsp;·&nbsp; clic : raviver &nbsp;·&nbsp; double-clic : article &nbsp;·&nbsp; ⌥-clic : explorer (IA)</div>
+<div id="tip"></div>
+<canvas id="garden"></canvas>
+
+<script>
+// ── The garden as the client sees it ─────────────────────────────────────────
+// Pure cosmetics live here; the life rules stay on the server. Each word
+// carries a deterministic "visual genome" derived from its letters: petal
+// count, hue shade, typeface, filament curvature. The same word always
+// grows the same way — like a species in a herbarium.
+
+const canvas = document.getElementById('garden');
+const ctx = canvas.getContext('2d');
+const nodes = new Map(); // id → node
+const particles = [];    // pollen and dust
+
+function resize() {
+  canvas.width = innerWidth * devicePixelRatio;
+  canvas.height = innerHeight * devicePixelRatio;
+  canvas.style.width = innerWidth + 'px';
+  canvas.style.height = innerHeight + 'px';
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+}
+addEventListener('resize', resize);
+resize();
+ctx.fillStyle = '#0a0612';
+ctx.fillRect(0, 0, innerWidth, innerHeight); // opaque first frame (trails after)
+
+// ── Visual genome: a word's letters decide how it looks ─────────────────────
+
+const FONTS = [
+  'system-ui, sans-serif',
+  'Georgia, serif',
+  '"Courier New", monospace',
+  '"Trebuchet MS", sans-serif',
+];
+
+// ── VAD emotional palette (B3) ────────────────────────────────────────────────
+// Loaded once at startup from /vad-fr.json (keys normalised, values 0–100 int).
+// Cells born before the load completes fall back to the genome hue silently.
+
+let vadMap = null;   // Map<string, [v_int, a_int]>
+fetch('/vad-fr.json')
+  .then(r => r.json())
+  .then(obj => { vadMap = new Map(Object.entries(obj)); })
+  .catch(() => {});  // soft-fail: VAD absent → genome colours
+
+/** Normalise a word the same way vad-fr.json keys were built. */
+function norm(word) {
+  return word.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
+
+/**
+ * Look up VAD for a word or phrase.
+ * Returns [v_int, a_int] (0–100) or null if not in the lexicon.
+ * Fallback: split into ≥4-char tokens and average the values found.
+ */
+function vadOf(word) {
+  if (!vadMap) return null;
+  const k = norm(word);
+  if (vadMap.has(k)) return vadMap.get(k);
+  const parts = k.match(/[a-z0-9]{4,}/g) ?? [];
+  const hits = parts.map(p => vadMap.get(p)).filter(Boolean);
+  if (!hits.length) return null;
+  const v = Math.round(hits.reduce((s, x) => s + x[0], 0) / hits.length);
+  const a = Math.round(hits.reduce((s, x) => s + x[1], 0) / hits.length);
+  return [v, a];
+}
+
+/**
+ * Convert VAD integers (0–100) to a hue via bilinear blend of 4 quadrant anchors.
+ *   joy (+v +a) → 50° gold   |  serenity (+v -a) → 160° teal
+ *   anxiety (-v +a) → 350° red |  sadness (-v -a) → 225° blue
+ */
+const _D2R = Math.PI / 180;
+function vadToHue(v_int, a_int) {
+  const v = v_int / 100 * 2 - 1;  // [0,100] → [-1,+1]
+  const a = a_int / 100 * 2 - 1;
+  const wJ = Math.max(0,  v) * Math.max(0,  a);   // joy
+  const wS = Math.max(0,  v) * Math.max(0, -a);   // serenity
+  const wX = Math.max(0, -v) * Math.max(0,  a);   // anxiety
+  const wD = Math.max(0, -v) * Math.max(0, -a);   // sadness
+  const tot = wJ + wS + wX + wD || 1;
+  const sinH = (wJ*Math.sin(50*_D2R)  + wS*Math.sin(160*_D2R) +
+                wX*Math.sin(350*_D2R) + wD*Math.sin(225*_D2R)) / tot;
+  const cosH = (wJ*Math.cos(50*_D2R)  + wS*Math.cos(160*_D2R) +
+                wX*Math.cos(350*_D2R) + wD*Math.cos(225*_D2R)) / tot;
+  return (Math.atan2(sinH, cosH) / _D2R + 360) % 360;
+}
+
+function hashWord(word) {
+  let h = 5381;
+  for (let i = 0; i < word.length; i++) h = ((h << 5) + h + word.charCodeAt(i)) >>> 0;
+  return h;
+}
+
+function genome(word) {
+  const h = hashWord(word);
+  return {
+    petals: 5 + (h % 4),                    // 5–8 petals when it flowers
+    spikes: 6 + ((h >> 3) % 3),             // 6–8 rays for seed stars
+    hueJitter: ((h >> 5) % 29) - 14,        // ±14° personal shade
+    font: FONTS[(h >> 8) % FONTS.length],
+    bend: (((h >> 11) % 41) - 20),          // filament curvature, ±20px
+    spin: (((h >> 16) % 11) - 5) / 4000,    // slow personal rotation speed
+  };
+}
+
+function makeNode(c) {
+  const parent = c.parentId != null ? nodes.get(c.parentId) : null;
+  const angle = Math.random() * Math.PI * 2;
+  const dist = parent ? 50 + Math.random() * 30 : 60;
+  const cx = parent ? parent.x : innerWidth / 2 + (Math.random() - .5) * 200;
+  const cy = parent ? parent.y : innerHeight / 2 + (Math.random() - .5) * 120;
+  return {
+    id: c.id, word: c.word, parentId: c.parentId,
+    energy: c.energy, generation: c.generation,
+    alive: c.alive !== false,
+    explored: c.explored === true,
+    lineage: c.lineage || c.word,
+    childCount: 0,
+    g: genome(c.word),
+    rot: Math.random() * Math.PI * 2,
+    x: cx + Math.cos(angle) * dist, y: cy + Math.sin(angle) * dist,
+    vx: 0, vy: 0, alpha: 0, bloomFlash: 0,
+    vad: vadOf(c.word),  // cached once at birth — null if not in lexicon
+  };
+}
+
+function hue(n) {
+  if (n.vad) {
+    // Emotional hue from VAD; genome jitter stays as a subtle personal modulation.
+    return (vadToHue(n.vad[0], n.vad[1]) + n.g.hueJitter * 0.35 + 360) % 360;
+  }
+  return (320 + n.generation * 28 + n.g.hueJitter + 360) % 360;
+}
+
+function spawnParticles(x, y, h, kind) {
+  const count = kind === 'pollen' ? 12 : 8;
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const speed = kind === 'pollen' ? 0.6 + Math.random() * 1.4 : 0.3 + Math.random() * 0.8;
+    particles.push({
+      x, y,
+      vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - (kind === 'pollen' ? 0.3 : 0),
+      life: 1, hue: h, kind,
+      size: kind === 'pollen' ? 1.5 + Math.random() * 2 : 1 + Math.random() * 1.5,
+    });
+  }
+}
+
+// ── Server events ─────────────────────────────────────────────────────────────
+
+const stats = document.getElementById('stats');
+const hint = document.getElementById('hint');
+
+let wikiLang = 'fr'; // sent by the server with each snapshot
+
+const es = new EventSource('/events');
+es.onmessage = (e) => {
+  const ev = JSON.parse(e.data);
+  if (ev.type === 'snapshot') {
+    if (ev.lang) wikiLang = ev.lang;
+    nodes.clear();
+    for (const c of ev.cells) if (c.alive) nodes.set(c.id, makeNode(c));
+    for (const n of nodes.values()) {
+      const p = n.parentId != null ? nodes.get(n.parentId) : null;
+      if (p) p.childCount++;
+    }
+    if (nodes.size > 0) hint.style.opacity = 0;
+  } else if (ev.type === 'born') {
+    const existing = nodes.get(ev.id);
+    if (existing) { existing.alive = true; existing.energy = ev.energy; }
+    else nodes.set(ev.id, makeNode(ev));
+    const p = ev.parentId != null ? nodes.get(ev.parentId) : null;
+    if (p) p.childCount++;
+    hint.style.opacity = 0;
+    soundBorn(hashWord(ev.word), ev.energy ?? 0.5, nodes.get(ev.id)?.vad);
+  } else if (ev.type === 'died') {
+    const n = nodes.get(ev.id);
+    if (n) {
+      n.alive = false; // fades out, then removed
+      spawnParticles(n.x, n.y, 0, 'dust');
+      soundDied(hashWord(n.word), n.vad);
+    }
+  } else if (ev.type === 'bloomed') {
+    const n = nodes.get(ev.id);
+    if (n) {
+      n.explored = true;
+      n.bloomFlash = performance.now();
+      spawnParticles(n.x, n.y, hue(n), 'pollen');
+      soundBloomed(hashWord(n.word), n.energy ?? 0.5, n.vad);
+    }
+  } else if (ev.type === 'tick') {
+    for (const { id, energy } of ev.energies) {
+      const n = nodes.get(id);
+      if (n) n.energy = energy;
+    }
+    stats.innerHTML =
+      `<span>🌿 ${ev.population} cellules</span>` +
+      `<span>🌸 ${ev.explored} floraisons</span>` +
+      `<span>⏱ tick ${ev.tick}</span>`;
+    // If the whole garden dies, the invitation to sow returns
+    hint.style.opacity = ev.population > 0 ? 0 : 0.4;
+  } else if (ev.type === 'explore-start') {
+    const n = nodes.get(ev.id);
+    if (n) { n.diving = true; n.diveCycle = 0; n.diveTotal = ev.cycles; }
+    showDive(`🔭 « ${ev.word} » — l'esprit explorateur s'éveille…`);
+  } else if (ev.type === 'explore-progress') {
+    const n = nodes.get(ev.id);
+    if (n) { n.diving = true; n.diveCycle = ev.cycle; n.bloomFlash = performance.now(); }
+    showDive(`🔭 « ${ev.word} » — cycle ${ev.cycle} · surprise ${ev.surprise}/10${ev.newFacts ? ` · +${ev.newFacts} faits` : ''}`);
+  } else if (ev.type === 'explored') {
+    const n = nodes.get(ev.id);
+    if (n) { n.diving = false; spawnParticles(n.x, n.y, hue(n), 'pollen'); }
+    const href = '/explored?word=' + encodeURIComponent(ev.word);
+    setDive(`🔭 « ${escapeHtml(ev.word)} » — ${ev.facts} faits appris · <a href="${href}" target="_blank" rel="noopener">voir le carnet 🌸</a>`, 15000, true);
+  } else if (ev.type === 'explore-error') {
+    const n = nodes.get(ev.id);
+    if (n) n.diving = false;
+    showDive(`⚠ exploration de « ${ev.word} » interrompue`, 6000);
+  }
+};
+
+// ── Sowing and caressing ──────────────────────────────────────────────────────
+
+document.getElementById('sow').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const input = document.getElementById('word');
+  const word = input.value.trim();
+  if (!word) return;
+  input.value = '';
+  await fetch('/seed', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ word }) });
+});
+
+function hitTest(x, y) {
+  let best = null, bestD = 30;
+  for (const n of nodes.values()) {
+    const d = Math.hypot(n.x - x, n.y - y);
+    if (d < bestD) { best = n; bestD = d; }
+  }
+  return best;
+}
+
+// Single click = caress (boost), double click = read the article.
+// The boost waits a beat so a double-click doesn't also caress twice.
+let clickTimer = null;
+
+canvas.addEventListener('click', (e) => {
+  const n = hitTest(e.clientX, e.clientY);
+  if (!n) return;
+  clearTimeout(clickTimer);
+  if (e.altKey) { launchDeepDive(n); return; } // ⌥ Alt-clic = exploration profonde (IA)
+  clickTimer = setTimeout(() => {
+    fetch('/boost', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: n.id }) });
+  }, 280);
+});
+
+canvas.addEventListener('dblclick', (e) => {
+  clearTimeout(clickTimer);
+  const n = hitTest(e.clientX, e.clientY);
+  if (!n) return;
+  // index.php?search= redirects to the article on exact match and shows
+  // search results otherwise — robust even for hand-sown phrases.
+  window.open(
+    `https://${wikiLang}.wikipedia.org/w/index.php?search=${encodeURIComponent(n.word)}`,
+    '_blank',
+  );
+});
+
+// ── Generative sound engine (B2) ─────────────────────────────────────────────
+// Web Audio API — no external library. Silent by default; activated via the
+// menu toggle. Each word maps deterministically to a pentatonic pitch through
+// its genome hash, so a word always sounds the same (like a species call).
+// Polyphony is capped and a minimum gap between notes prevents saturation.
+
+let audioCtx = null;          // created lazily on first user gesture
+let masterGain = null;        // master volume node (ramped for smooth toggle)
+let soundEnabled = false;     // current state (off by default)
+let lastNoteAt = 0;           // timestamp of last note onset (ms)
+const POLY_CAP = 6;           // max simultaneous voices
+const NOTE_GAP_MS = 150;      // minimum ms between any two note starts
+let activeVoices = 0;         // current voice count
+
+// Pentatonic scale — C4 through A5 (two octaves, 10 notes)
+const PENTATONIC = [
+  261.63, 293.66, 329.63, 392.00, 440.00,
+  523.25, 587.33, 659.25, 784.00, 880.00,
+];
+
+function ensureAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0; // start silent even when soundEnabled (ramped up separately)
+  masterGain.connect(audioCtx.destination);
+  // Suspend when the tab goes to the background; resume when it returns.
+  document.addEventListener('visibilitychange', () => {
+    if (!audioCtx) return;
+    if (document.hidden) { audioCtx.suspend(); }
+    else if (soundEnabled) { audioCtx.resume(); }
+  });
+}
+
+/** Smooth on/off: ramp the master gain over 400 ms to avoid clicks. */
+function setSoundEnabled(on) {
+  soundEnabled = on;
+  if (on) {
+    ensureAudio();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    masterGain.gain.linearRampToValueAtTime(1, audioCtx.currentTime + 0.4);
+  } else if (masterGain && audioCtx) {
+    masterGain.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.4);
+  }
+}
+
+/**
+ * Play a single note with a linear attack + exponential release.
+ * All parameters are in seconds / linear amplitude.
+ */
+function playNote(type, freq, vol, attack, hold, release) {
+  if (!soundEnabled || !audioCtx || !masterGain) return;
+  if (activeVoices >= POLY_CAP) return;
+  const now = performance.now();
+  if (now - lastNoteAt < NOTE_GAP_MS) return;
+  lastNoteAt = now;
+
+  activeVoices++;
+  const t = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator();
+  const env = audioCtx.createGain();
+  osc.type = type;
+  osc.frequency.value = freq;
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(vol, t + attack);
+  env.gain.setValueAtTime(vol, t + attack + hold);
+  env.gain.exponentialRampToValueAtTime(0.0001, t + attack + hold + release);
+  osc.connect(env);
+  env.connect(masterGain);
+  osc.start(t);
+  osc.stop(t + attack + hold + release + 0.05);
+  osc.onended = () => { activeVoices = Math.max(0, activeVoices - 1); env.disconnect(); };
+}
+
+/** Born: short, bright note — a life beginning.
+ *  vad [v_int, a_int]: valence → pitch degree; arousal → register. */
+function soundBorn(hash, energy, vad) {
+  let idx = (hash >> 2) % PENTATONIC.length;
+  if (vad) idx = Math.round(vad[0] / 100 * (PENTATONIC.length - 1));
+  const pitchMult = vad ? (0.9 + (vad[1] / 100) * 0.5) : 1;
+  playNote('sine', PENTATONIC[idx] * pitchMult, 0.05 + 0.07 * energy, 0.06, 0.04, 0.5);
+}
+
+/** Bloomed: a soft ascending arpeggio — a cell flowering.
+ *  valence → root degree (joyful = higher root). */
+function soundBloomed(hash, energy, vad) {
+  let idx = (hash >> 2) % 5;
+  if (vad) idx = Math.round(vad[0] / 100 * 4);
+  const vol = 0.06 + 0.06 * energy;
+  playNote('triangle', PENTATONIC[idx],             vol, 0.08, 0.08, 0.7);
+  setTimeout(() => playNote('triangle', PENTATONIC[(idx + 2) % 10], vol, 0.08, 0.08, 0.6), 200);
+  setTimeout(() => playNote('triangle', PENTATONIC[(idx + 4) % 10], vol, 0.08, 0.08, 0.5), 400);
+}
+
+/** Died: low, slow fade — a quiet departure.
+ *  Low valence → deeper pitch (one octave below). */
+function soundDied(hash, vad) {
+  const base = PENTATONIC[(hash >> 2) % 5];
+  const freq = (vad && vad[0] < 40) ? base / 2 : base * 0.75;
+  playNote('triangle', freq, 0.04, 0.12, 0.1, 1.6);
+}
+
+// ── Menu & exploration profonde (fusion avec l'esprit explorateur) ───────────
+
+const menu = document.getElementById('menu');
+const menuBtn = document.getElementById('menu-btn');
+const diveEl = document.getElementById('dive');
+const cyclesInput = document.getElementById('set-cycles');
+const wikiOnlyInput = document.getElementById('set-wikionly');
+
+// Restore saved settings (cycles + "Wikipédia seulement"). Default = wider web.
+try {
+  const saved = JSON.parse(localStorage.getItem('jardin-settings') || '{}');
+  if (saved.cycles) cyclesInput.value = saved.cycles;
+  if (typeof saved.wikiOnly === 'boolean') wikiOnlyInput.checked = saved.wikiOnly;
+} catch (_) { /* first visit, or storage unavailable */ }
+
+function saveSettings() {
+  try {
+    localStorage.setItem('jardin-settings', JSON.stringify({
+      cycles: Number(cyclesInput.value) || 4,
+      wikiOnly: wikiOnlyInput.checked,
+    }));
+  } catch (_) { /* ignore */ }
+}
+cyclesInput.addEventListener('change', saveSettings);
+wikiOnlyInput.addEventListener('change', saveSettings);
+
+menuBtn.addEventListener('click', () => {
+  menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+});
+
+let diveTimer = null;
+function setDive(html, ms, clickable) {
+  diveEl.innerHTML = html;
+  diveEl.style.opacity = '0.85';
+  diveEl.style.pointerEvents = clickable ? 'auto' : 'none';
+  clearTimeout(diveTimer);
+  diveTimer = setTimeout(() => {
+    diveEl.style.opacity = '0';
+    diveEl.style.pointerEvents = 'none';
+  }, ms);
+}
+function showDive(msg, ms = 4000) { setDive(escapeHtml(msg), ms, false); }
+
+// Alt-clic on a cell launches a real LLM exploration of its word; the facts it
+// learns flow back as fresh energy (see POST /explore in garden.ts).
+async function launchDeepDive(n) {
+  const cycles = Math.max(1, Math.min(8, Number(cyclesInput.value) || 4));
+  const wikiOnly = wikiOnlyInput.checked; // unchecked (default) = Wikipédia + web large
+  showDive(`🔭 « ${n.word} » — réveil de l'esprit explorateur…`);
+  try {
+    const res = await fetch('/explore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ word: n.word, cycles, wikiOnly }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      showDive(
+        data.error === 'no-groq-key'
+          ? '🔑 Exploration IA indisponible : aucune clé Groq dans .env'
+          : '⚠ exploration impossible pour le moment',
+        6000,
+      );
+    }
+  } catch (_) {
+    showDive('⚠ le serveur n\'a pas répondu', 6000);
+  }
+}
+
+// Hover: the cell's full lineage appears as a tooltip
+const tip = document.getElementById('tip');
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+canvas.addEventListener('mousemove', (e) => {
+  const n = hitTest(e.clientX, e.clientY);
+  if (n) {
+    tip.style.display = 'block';
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - 360) + 'px';
+    tip.style.top = Math.min(e.clientY + 14, innerHeight - 90) + 'px';
+    tip.innerHTML =
+      `<div class="word">${escapeHtml(n.word)}</div>` +
+      `<div class="lineage">🌱 ${escapeHtml(n.lineage)}</div>` +
+      `<div class="open">double-clic : lire l'article Wikipédia</div>`;
+    canvas.style.cursor = 'pointer';
+  } else {
+    tip.style.display = 'none';
+    canvas.style.cursor = 'default';
+  }
+});
+
+canvas.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+
+// ── Physics ───────────────────────────────────────────────────────────────────
+
+const REPULSION = 2600;
+const SPRING_K = 0.015;
+const SPRING_REST = 75;
+const CENTER_PULL = 0.0006;
+const DAMPING = 0.86;
+
+function step() {
+  const list = [...nodes.values()];
+  const cx = innerWidth / 2, cy = (innerHeight + 60) / 2;
+
+  for (const n of list) { n.fx = 0; n.fy = 0; }
+
+  // Pairwise repulsion (population is capped at ~70, O(n²) is fine)
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      let dx = a.x - b.x, dy = a.y - b.y;
+      let d2 = dx * dx + dy * dy;
+      if (d2 < 1) { dx = Math.random() - .5; dy = Math.random() - .5; d2 = 1; }
+      const f = Math.min(REPULSION / d2, 4);
+      const d = Math.sqrt(d2);
+      a.fx += (dx / d) * f; a.fy += (dy / d) * f;
+      b.fx -= (dx / d) * f; b.fy -= (dy / d) * f;
+    }
+  }
+
+  // Springs to parents + gentle pull to center
+  for (const n of list) {
+    const p = n.parentId != null ? nodes.get(n.parentId) : null;
+    if (p) {
+      const dx = p.x - n.x, dy = p.y - n.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const f = SPRING_K * (d - SPRING_REST);
+      n.fx += (dx / d) * f; n.fy += (dy / d) * f;
+      p.fx -= (dx / d) * f * .5; p.fy -= (dy / d) * f * .5;
+    }
+    n.fx += (cx - n.x) * CENTER_PULL;
+    n.fy += (cy - n.y) * CENTER_PULL;
+
+    // Soft walls: the garden lives inside the viewport
+    const m = 70, top = 90;
+    if (n.x < m) n.fx += (m - n.x) * 0.03;
+    if (n.x > innerWidth - m) n.fx -= (n.x - (innerWidth - m)) * 0.03;
+    if (n.y < top) n.fy += (top - n.y) * 0.03;
+    if (n.y > innerHeight - m) n.fy -= (n.y - (innerHeight - m)) * 0.03;
+  }
+
+  for (const n of list) {
+    n.vx = (n.vx + n.fx) * DAMPING;
+    n.vy = (n.vy + n.fy) * DAMPING;
+    n.x += n.vx; n.y += n.vy;
+    n.rot += n.g.spin * (0.5 + n.energy); // flowers spin with their vigour
+    // Fade in when alive, fade out when dead
+    n.alpha += n.alive ? (1 - n.alpha) * 0.06 : -0.02;
+    if (!n.alive && n.alpha <= 0.02) nodes.delete(n.id);
+  }
+
+  // Particles drift and fade
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x += p.vx; p.y += p.vy;
+    p.vx *= 0.96; p.vy *= 0.96;
+    p.life -= p.kind === 'pollen' ? 0.016 : 0.025;
+    if (p.life <= 0) particles.splice(i, 1);
+  }
+}
+
+// ── Shapes: the four life stages ─────────────────────────────────────────────
+
+function drawStar(x, y, r, spikes, rot) {
+  ctx.beginPath();
+  for (let i = 0; i < spikes * 2; i++) {
+    const rad = i % 2 === 0 ? r * 1.5 : r * 0.65;
+    const a = rot + (i * Math.PI) / spikes;
+    ctx[i === 0 ? 'moveTo' : 'lineTo'](x + Math.cos(a) * rad, y + Math.sin(a) * rad);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawFlower(x, y, r, petals, rot) {
+  for (let i = 0; i < petals; i++) {
+    const a = rot + (i * Math.PI * 2) / petals;
+    ctx.beginPath();
+    ctx.arc(x + Math.cos(a) * r * 0.75, y + Math.sin(a) * r * 0.75, r * 0.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.55, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+// ── Rendering ─────────────────────────────────────────────────────────────────
+
+function draw(now) {
+  // Translucent veil instead of a hard clear: movement leaves faint trails
+  ctx.fillStyle = 'rgba(10, 6, 18, 0.32)';
+  ctx.fillRect(0, 0, innerWidth, innerHeight);
+
+  // Filaments of inheritance — gently curved, each child bends its own way
+  for (const n of nodes.values()) {
+    const p = n.parentId != null ? nodes.get(n.parentId) : null;
+    if (!p) continue;
+    const a = Math.min(n.alpha, p.alpha) * 0.25;
+    const mx = (p.x + n.x) / 2, my = (p.y + n.y) / 2;
+    const dx = n.x - p.x, dy = n.y - p.y;
+    const d = Math.hypot(dx, dy) || 1;
+    ctx.strokeStyle = `hsla(${hue(n)}, 80%, 65%, ${a})`;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y);
+    ctx.quadraticCurveTo(mx + (-dy / d) * n.g.bend, my + (dx / d) * n.g.bend, n.x, n.y);
+    ctx.stroke();
+  }
+
+  // Pollen and dust
+  for (const p of particles) {
+    ctx.fillStyle = p.kind === 'pollen'
+      ? `hsla(${p.hue}, 95%, 75%, ${p.life * 0.8})`
+      : `hsla(0, 0%, 60%, ${p.life * 0.5})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  for (const n of nodes.values()) {
+    const pulse = 1 + 0.08 * Math.sin(now / 500 + n.id);
+    const r = (5 + 13 * n.energy) * pulse;
+    const h = hue(n);
+    const a = n.alpha * Math.max(0.25, n.energy);
+    const isSeed = n.generation === 0;
+    const isFlower = n.explored && n.childCount > 0;
+    const isSterile = n.explored && n.childCount === 0;
+
+    // Bloom flash: an expanding ring when the cell flowers
+    if (n.bloomFlash) {
+      const t = (now - n.bloomFlash) / 900;
+      if (t < 1) {
+        ctx.strokeStyle = `hsla(${h}, 95%, 75%, ${(1 - t) * .6})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(n.x, n.y, r + t * 45, 0, Math.PI * 2); ctx.stroke();
+      } else n.bloomFlash = 0;
+    }
+
+    // Deep-dive halo: a slow, dashed telescope-blue ring while the LLM explores
+    if (n.diving) {
+      const dr = r + 10 + 6 * Math.sin(now / 300);
+      ctx.strokeStyle = 'hsla(205, 90%, 70%, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.arc(n.x, n.y, dr, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // VAD-derived saturation (arousal → vivid) and lightness (valence → bright)
+    const sat   = n.vad ? Math.round(55 + (n.vad[1] / 100) * 33) : 90;
+    const baseL = n.vad ? Math.round(40 + (n.vad[0] / 100) * 20) : 55;
+    ctx.shadowColor = `hsla(${h}, ${sat + 5}%, 65%, ${a})`;
+    ctx.shadowBlur = 18 * n.energy + 4;
+    ctx.fillStyle = `hsla(${h}, ${sat}%, ${baseL + 20 * n.energy}%, ${a})`;
+
+    if (isSeed && !n.explored) {
+      drawStar(n.x, n.y, r, n.g.spikes, n.rot);          // ★ a sown seed
+    } else if (isFlower) {
+      drawFlower(n.x, n.y, r, n.g.petals, n.rot);        // ✿ it gave birth
+    } else if (isSterile) {
+      ctx.strokeStyle = ctx.fillStyle;                    // ○ bloomed on barren soil
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(n.x, n.y, r * 0.8, 0, Math.PI * 2); ctx.stroke();
+    } else {
+      ctx.beginPath();                                    // ● a bud, still waiting
+      ctx.arc(n.x, n.y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+
+    // Each word keeps its own typeface; seeds read like species names
+    const size = (isSeed ? 12 : 10) + 3 * n.energy;
+    ctx.font = `${isSeed ? 'italic ' : ''}${isFlower ? '600 ' : ''}${size}px ${isSeed ? 'Georgia, serif' : n.g.font}`;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = `rgba(232, 224, 240, ${Math.max(0.3, a)})`;
+    ctx.fillText(n.word, n.x, n.y + r + 15);
+  }
+}
+
+function loop(now) {
+  step();
+  draw(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
